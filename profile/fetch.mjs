@@ -322,6 +322,9 @@ async function collectProfileData(token, login, useViewer, fallbackToken) {
   await appendSummary(
     `[fetch] Mode=${useViewer ? 'PROFILE_TOKEN (viewer + private repos)' : 'GITHUB_TOKEN (public)'} | repos=${repoNodes.length} (private=${privateRepoCount}) | calendarTotal=${calendar.totalContributions}`
   );
+  console.log(
+    `::notice::Profile fetch mode=${useViewer ? 'PROFILE_TOKEN' : 'GITHUB_TOKEN'}, repos=${repoNodes.length} (private=${privateRepoCount}), contributions=${calendar.totalContributions}`
+  );
 
   return {
     username: subject.login,
@@ -370,10 +373,14 @@ async function main() {
       await appendSummary(`[fetch] Querying authenticated viewer data for "${login}" via PROFILE_TOKEN...`);
       output = await collectProfileData(profileToken, login, true, githubToken);
     } catch (err) {
+      const cleanMsg = String(err.message || err).replace(/[\r\n]+/g, ' ').slice(0, 180);
+      console.log(`::warning::PROFILE_TOKEN query failed (${cleanMsg}); falling back to GITHUB_TOKEN.`);
       await appendSummary(
-        `[fetch] WARNING: PROFILE_TOKEN query failed (${err.message}). Falling back to GITHUB_TOKEN public query.`
+        `[fetch] WARNING: PROFILE_TOKEN query failed (${cleanMsg}). Falling back to GITHUB_TOKEN public query.`
       );
     }
+  } else {
+    console.log('::notice::PROFILE_TOKEN secret is empty in this job; using GITHUB_TOKEN.');
   }
 
   if (!output) {
