@@ -1,0 +1,120 @@
+{
+  "githubUsername": "Phungcamtann",
+  "headerName": "DAMIAN",
+  "role": "Software Engineering student building web, mobile, and indie game projects",
+  "location": "Ho Chi Minh, Vietnam",
+  "photo": {
+    "path": "assets/images/avatar-placeholder.jpg",
+    "gridSize": 40,
+    "crop": {
+      "leftRatio": 0.04,
+      "topRatio": 0.015,
+      "widthRatio": 0.92,
+      "heightRatio": 0.78
+    },
+    "background": {
+      "mode": "auto",
+      "cornerTolerance": 26
+    }
+  },
+  "about": [
+    {
+      "message": "feat: developing AfterDark-Protocol, a 3D top-down sci-fi shooter in Unity 6",
+      "date": "today"
+    },
+    {
+      "message": "chore: leveling up system architecture, Unity 6 VFX/audio, and full-stack workflows",
+      "date": "this week"
+    },
+    {
+      "message": "ship: launched EventFlow, a PHP & MySQL club management platform",
+      "date": "last month"
+    },
+    {
+      "message": "init: started my Software Engineering journey and open-source portfolio",
+      "date": "2024"
+    }
+  ],
+  "stack": [
+    "C#",
+    "Unity",
+    "Java",
+    "PHP",
+    "JavaScript",
+    "HTML5",
+    "CSS3",
+    "MySQL",
+    "Firebase",
+    "Git",
+    "GitHub",
+    "Node.js"
+  ],
+  "projects": [
+    {
+      "name": "EventFlow",
+      "url": "https://github.com/Phungcamtann/EventFlow",
+      "description": "Web platform for English club member management, event registration, attendance tracking, and statistics.",
+      "language": "PHP",
+      "tags": ["PHP", "MySQL", "Web"]
+    },
+    {
+      "name": "PhungCamTann",
+      "url": "https://github.com/Phungcamtann/PhungCamTann",
+      "description": "Personal developer portfolio showcasing my work, experience, and featured projects.",
+      "language": "HTML",
+      "tags": ["HTML", "CSS", "Portfolio"]
+    },
+    {
+      "name": "GrandMaAssist",
+      "url": "https://github.com/Phungcamtann/GrandMaAssist",
+      "description": "Java-based assistant application designed to support daily tasks and accessibility.",
+      "language": "Java",
+      "tags": ["Java", "App", "Utility"]
+    },
+    {
+      "name": "OnlineTraveller",
+      "url": "https://github.com/Phungcamtann/OnlineTraveller",
+      "description": "Web application for planning trips, exploring destinations, and managing travel bookings.",
+      "language": "PHP",
+      "tags": ["PHP", "Web", "Travel"]
+    }
+  ],
+  "links": [
+    {
+      "label": "Portfolio",
+      "url": "https://phungcamtann.github.io/PhungCamTann/",
+      "icon": "portfolio"
+    },
+    {
+      "label": "GitHub",
+      "url": "https://github.com/Phungcamtann",
+      "icon": "github"
+    },
+    {
+      "label": "Facebook",
+      "url": "https://facebook.com/camtan.phung.1",
+      "icon": "facebook"
+    },
+    {
+      "label": "Email",
+      "url": "mailto:phungcamtann@gmail.com",
+      "icon": "email"
+    }
+  ],
+  "themes": {
+    "light": {
+      "card": "#F4FAFA",
+      "border": "#D5E6E6",
+      "text": "#0D1A1A",
+      "secondaryText": "#526666",
+      "squares": ["#E3EFEF", "#A8E6E6", "#4FD1D1", "#0FA3A6", "#08696B"]
+    },
+    "dark": {
+      "card": "#0D0D0D",
+      "border": "#232B2B",
+      "text": "#F0F6F6",
+      "secondaryText": "#8A9999",
+      "squares": ["#171717", "#0B3D3E", "#0E6E70", "#12A8AA", "#16E7E7"]
+    }
+  }
+}

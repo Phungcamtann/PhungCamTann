@@ -141,3 +141,7 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# GitHub Profile SVG Cards
+profile/node_modules/
+profile/data/

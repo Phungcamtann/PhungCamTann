@@ -1,0 +1,19 @@
+{
+  "name": "phungcamtann-profile-cards",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Animated square-grid SVG GitHub profile README generator for Phungcamtann (DAMIAN)",
+  "scripts": {
+    "fetch": "node fetch.mjs",
+    "render": "node render.mjs",
+    "build": "node fetch.mjs && node render.mjs",
+    "check": "node preview.mjs --check",
+    "preview": "node preview.mjs"
+  },
+  "dependencies": {
+    "sharp": "0.35.6",
+    "simple-icons": "16.41.0",
+    "subset-font": "2.10.0"
+  }
+}

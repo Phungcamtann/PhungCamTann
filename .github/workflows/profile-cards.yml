@@ -1,0 +1,55 @@
+name: Build Profile SVG Cards
+
+on:
+  schedule:
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - "profile/**"
+      - "!profile/cards/**"
+      - "assets/images/avatar-placeholder.jpg"
+
+permissions:
+  contents: write
+
+jobs:
+  build-cards:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "profile/package-lock.json"
+
+      - name: Install dependencies
+        working-directory: profile
+        run: npm ci
+
+      - name: Fetch public GitHub statistics
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node profile/fetch.mjs
+
+      - name: Render SVG cards and README
+        run: node profile/render.mjs
+
+      - name: Validate generated SVGs
+        run: node profile/preview.mjs --check
+
+      - name: Commit and push if cards changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add profile/cards README.md
+          if git diff --cached --quiet; then
+            echo "No changes in profile/cards or README.md."
+          else
+            git commit -m "chore(profile): update animated profile SVG cards"
+            git push
+          fi
