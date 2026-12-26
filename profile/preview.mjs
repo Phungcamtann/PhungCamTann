@@ -92,6 +92,7 @@ export async function runVerification() {
 
   const envWithoutToken = { ...process.env };
   delete envWithoutToken.GITHUB_TOKEN;
+  delete envWithoutToken.PROFILE_TOKEN;
   const { stdout } = await execFileAsync(process.execPath, [path.join(PROFILE_DIR, 'fetch.mjs')], {
     env: envWithoutToken
   });

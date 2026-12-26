@@ -31,9 +31,10 @@ jobs:
         working-directory: profile
         run: npm ci
 
-      - name: Fetch public GitHub statistics
+      - name: Fetch GitHub statistics (uses PROFILE_TOKEN if available, else GITHUB_TOKEN)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.PROFILE_TOKEN || secrets.GITHUB_TOKEN }}
         run: node profile/fetch.mjs
 
       - name: Render SVG cards and README

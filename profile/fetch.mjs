@@ -43,6 +43,7 @@ const USER_OVERVIEW_QUERY = `
       issues { totalCount }
       contributionsCollection {
         totalCommitContributions
+        restrictedContributionsCount
         contributionCalendar {
           totalContributions
           weeks {
@@ -57,7 +58,6 @@ const USER_OVERVIEW_QUERY = `
       }
       repositories(
         ownerAffiliations: OWNER
-        privacy: PUBLIC
         first: 100
         after: $after
         orderBy: { field: UPDATED_AT, direction: DESC }
@@ -84,7 +84,6 @@ const REPOS_PAGE_QUERY = `
     user(login: $login) {
       repositories(
         ownerAffiliations: OWNER
-        privacy: PUBLIC
         first: 100
         after: $after
         orderBy: { field: UPDATED_AT, direction: DESC }
@@ -155,7 +154,7 @@ async function fetchAllYearCommits(token, login, createdAtIso) {
 
   for (let year = startYear; year <= currentYear; year += 1) {
     aliases.push(
-      `y${year}: contributionsCollection(from: "${year}-01-01T00:00:00Z", to: "${year}-12-31T23:59:59Z") { totalCommitContributions }`
+      `y${year}: contributionsCollection(from: "${year}-01-01T00:00:00Z", to: "${year}-12-31T23:59:59Z") { totalCommitContributions restrictedContributionsCount }`
     );
   }
 
@@ -167,16 +166,17 @@ async function fetchAllYearCommits(token, login, createdAtIso) {
 
   let total = 0;
   for (let year = startYear; year <= currentYear; year += 1) {
-    total += data.user?.[`y${year}`]?.totalCommitContributions ?? 0;
+    const bucket = data.user?.[`y${year}`];
+    total += (bucket?.totalCommitContributions ?? 0) + (bucket?.restrictedContributionsCount ?? 0);
   }
   return total;
 }
 
 async function main() {
-  const token = process.env.GITHUB_TOKEN?.trim();
+  const token = process.env.PROFILE_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim();
   if (!token) {
     console.log(
-      '[fetch] GITHUB_TOKEN is not set. Skipping GitHub API fetch without error (render.mjs will fall back to sample data).'
+      '[fetch] Neither PROFILE_TOKEN nor GITHUB_TOKEN is set. Skipping GitHub API fetch without error (render.mjs will fall back to sample data).'
     );
     process.exit(0);
   }
@@ -227,7 +227,11 @@ async function main() {
     fetchedAt: new Date().toISOString(),
     isSample: false,
     stats: {
-      commits: Math.max(totalCommits, user.contributionsCollection.totalCommitContributions),
+      commits: Math.max(
+        totalCommits,
+        (user.contributionsCollection.totalCommitContributions ?? 0) +
+          (user.contributionsCollection.restrictedContributionsCount ?? 0)
+      ),
       pullRequests: user.pullRequests.totalCount,
       issues: user.issues.totalCount,
       stars: totalStars,

@@ -18,7 +18,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="profile/cards/stack-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="profile/cards/stack-light.svg">
-  <img alt="Tech Stack: C#, Unity, Java, PHP, JavaScript, HTML5, CSS3, MySQL, Firebase, Git, GitHub, Node.js" src="profile/cards/stack-light.svg" width="100%">
+  <img alt="Tech Stack: C#, Unity, Java, PHP, JavaScript, HTML5, CSS3, MySQL, Firebase, Git, GitHub" src="profile/cards/stack-light.svg" width="100%">
 </picture>
 </p>
 
