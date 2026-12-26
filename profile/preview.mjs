@@ -103,11 +103,25 @@ export async function runVerification() {
   const expectedFiles = (8 + config.projects.length + config.links.length) * 2;
   assert.equal(files.length, expectedFiles, `Expected ${expectedFiles} SVG files, found ${files.length}`);
 
+  const sampleFlags = [];
   for (const file of files) {
     const usesApiData =
       file.startsWith('stats-') || file.startsWith('languages-') || file.startsWith('streak-');
-    await validateSvgFile(path.join(CARDS_DIR, file), !hasRealData && usesApiData);
+    const fullPath = path.join(CARDS_DIR, file);
+    await validateSvgFile(fullPath, false);
+    if (usesApiData) {
+      const txt = await fs.readFile(fullPath, 'utf8');
+      const hasBadge = txt.includes('>Sample data<');
+      if (hasRealData) {
+        assert.ok(!hasBadge, `${file}: real GitHub data present, should not show "Sample data"`);
+      }
+      sampleFlags.push(hasBadge);
+    }
   }
+  assert.ok(
+    sampleFlags.every((flag) => flag === sampleFlags[0]),
+    'API data cards must consistently all carry or all omit the "Sample data" badge'
+  );
 
   const readme = await fs.readFile(README_PATH, 'utf8');
   const pictures = [...readme.matchAll(/<picture>[\s\S]*?<\/picture>/g)];

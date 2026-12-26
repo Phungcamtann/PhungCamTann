@@ -9,6 +9,18 @@ const OUTPUT_DIR = path.join(__dirname, 'data');
 const OUTPUT_PATH = path.join(OUTPUT_DIR, 'github.json');
 const GRAPHQL_ENDPOINT = 'https://api.github.com/graphql';
 
+async function appendSummary(line) {
+  console.log(line);
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryPath) {
+    try {
+      await fs.appendFile(summaryPath, `${line}\n`, 'utf8');
+    } catch {
+      // Ignore step summary write errors outside Actions
+    }
+  }
+}
+
 async function graphqlRequest(token, query, variables = {}) {
   const response = await fetch(GRAPHQL_ENDPOINT, {
     method: 'POST',
@@ -22,50 +34,89 @@ async function graphqlRequest(token, query, variables = {}) {
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`GitHub GraphQL HTTP ${response.status}: ${body}`);
+    throw new Error(`HTTP ${response.status}: ${body.slice(0, 240)}`);
   }
 
   const payload = await response.json();
   if (payload.errors?.length) {
-    throw new Error(`GitHub GraphQL error: ${payload.errors.map((e) => e.message).join('; ')}`);
+    throw new Error(payload.errors.map((e) => e.message).join('; '));
   }
 
   return payload.data;
 }
 
-const USER_OVERVIEW_QUERY = `
-  query UserOverview($login: String!, $after: String) {
-    user(login: $login) {
-      login
-      createdAt
-      followers { totalCount }
-      pullRequests { totalCount }
-      issues { totalCount }
-      contributionsCollection {
-        totalCommitContributions
-        restrictedContributionsCount
-        contributionCalendar {
-          totalContributions
-          weeks {
-            contributionDays {
-              date
-              contributionCount
-              contributionLevel
-              weekday
-            }
-          }
+const CALENDAR_FRAGMENT = `
+  login
+  createdAt
+  followers { totalCount }
+  contributionsCollection {
+    totalCommitContributions
+    totalPullRequestContributions
+    totalIssueContributions
+    restrictedContributionsCount
+    contributionCalendar {
+      totalContributions
+      weeks {
+        contributionDays {
+          date
+          contributionCount
+          contributionLevel
+          weekday
         }
       }
+    }
+  }
+  repositories(
+    ownerAffiliations: OWNER
+    first: 100
+    after: $after
+    orderBy: { field: UPDATED_AT, direction: DESC }
+  ) {
+    totalCount
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      isFork
+      isPrivate
+      stargazerCount
+      languages(first: 20, orderBy: { field: SIZE, direction: DESC }) {
+        edges {
+          size
+          node { name color }
+        }
+      }
+    }
+  }
+`;
+
+const VIEWER_OVERVIEW_QUERY = `
+  query ViewerOverview($after: String) {
+    subject: viewer {
+      ${CALENDAR_FRAGMENT}
+    }
+  }
+`;
+
+const USER_OVERVIEW_QUERY = `
+  query UserOverview($login: String!, $after: String) {
+    subject: user(login: $login) {
+      ${CALENDAR_FRAGMENT}
+    }
+  }
+`;
+
+const VIEWER_REPOS_PAGE_QUERY = `
+  query ViewerReposPage($after: String!) {
+    subject: viewer {
       repositories(
         ownerAffiliations: OWNER
         first: 100
         after: $after
         orderBy: { field: UPDATED_AT, direction: DESC }
       ) {
-        totalCount
         pageInfo { hasNextPage endCursor }
         nodes {
           isFork
+          isPrivate
           stargazerCount
           languages(first: 20, orderBy: { field: SIZE, direction: DESC }) {
             edges {
@@ -79,9 +130,9 @@ const USER_OVERVIEW_QUERY = `
   }
 `;
 
-const REPOS_PAGE_QUERY = `
+const USER_REPOS_PAGE_QUERY = `
   query UserReposPage($login: String!, $after: String!) {
-    user(login: $login) {
+    subject: user(login: $login) {
       repositories(
         ownerAffiliations: OWNER
         first: 100
@@ -91,6 +142,7 @@ const REPOS_PAGE_QUERY = `
         pageInfo { hasNextPage endCursor }
         nodes {
           isFork
+          isPrivate
           stargazerCount
           languages(first: 20, orderBy: { field: SIZE, direction: DESC }) {
             edges {
@@ -147,65 +199,101 @@ function computeStreaks(weeks) {
   return { current, longest };
 }
 
-async function fetchAllYearCommits(token, login, createdAtIso) {
+async function fetchAllYearTotals(token, login, createdAtIso, useViewer) {
   const startYear = new Date(createdAtIso).getUTCFullYear();
   const currentYear = new Date().getUTCFullYear();
   const aliases = [];
 
   for (let year = startYear; year <= currentYear; year += 1) {
     aliases.push(
-      `y${year}: contributionsCollection(from: "${year}-01-01T00:00:00Z", to: "${year}-12-31T23:59:59Z") { totalCommitContributions restrictedContributionsCount }`
+      `y${year}: contributionsCollection(from: "${year}-01-01T00:00:00Z", to: "${year}-12-31T23:59:59Z") {
+        totalCommitContributions
+        totalPullRequestContributions
+        totalIssueContributions
+        restrictedContributionsCount
+      }`
     );
   }
 
-  const data = await graphqlRequest(
-    token,
-    `query AllYearCommits($login: String!) { user(login: $login) { ${aliases.join(' ')} } }`,
-    { login }
-  );
+  const query = useViewer
+    ? `query AllYearsViewer { subject: viewer { ${aliases.join('\n')} } }`
+    : `query AllYearsUser($login: String!) { subject: user(login: $login) { ${aliases.join('\n')} } }`;
 
-  let total = 0;
+  const data = await graphqlRequest(token, query, useViewer ? {} : { login });
+
+  let commits = 0;
+  let pullRequests = 0;
+  let issues = 0;
   for (let year = startYear; year <= currentYear; year += 1) {
-    const bucket = data.user?.[`y${year}`];
-    total += (bucket?.totalCommitContributions ?? 0) + (bucket?.restrictedContributionsCount ?? 0);
+    const b = data.subject?.[`y${year}`];
+    commits += (b?.totalCommitContributions ?? 0) + (b?.restrictedContributionsCount ?? 0);
+    pullRequests += b?.totalPullRequestContributions ?? 0;
+    issues += b?.totalIssueContributions ?? 0;
   }
-  return total;
+
+  return { commits, pullRequests, issues };
 }
 
-async function main() {
-  const token = process.env.PROFILE_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim();
-  if (!token) {
-    console.log(
-      '[fetch] Neither PROFILE_TOKEN nor GITHUB_TOKEN is set. Skipping GitHub API fetch without error (render.mjs will fall back to sample data).'
+async function fetchDirectIssueAndPrCounts(token, login) {
+  // Fine-grained PATs block User.issues & User.pullRequests globally; treat as optional enrichment
+  try {
+    const data = await graphqlRequest(
+      token,
+      `query DirectCounts($login: String!) {
+        user(login: $login) {
+          pullRequests { totalCount }
+          issues { totalCount }
+        }
+      }`,
+      { login }
     );
-    process.exit(0);
+    return {
+      pullRequests: data.user?.pullRequests?.totalCount ?? 0,
+      issues: data.user?.issues?.totalCount ?? 0
+    };
+  } catch {
+    return { pullRequests: 0, issues: 0 };
+  }
+}
+
+async function collectProfileData(token, login, useViewer, fallbackToken) {
+  const firstPage = await graphqlRequest(
+    token,
+    useViewer ? VIEWER_OVERVIEW_QUERY : USER_OVERVIEW_QUERY,
+    useViewer ? { after: null } : { login, after: null }
+  );
+
+  const subject = firstPage.subject;
+  if (!subject) {
+    throw new Error(`GitHub user "${login}" was not found.`);
+  }
+  if (useViewer && subject.login.toLowerCase() !== login.toLowerCase()) {
+    throw new Error(
+      `PROFILE_TOKEN belongs to "${subject.login}", expected "${login}".`
+    );
   }
 
-  const config = JSON.parse(await fs.readFile(CONFIG_PATH, 'utf8'));
-  const login = config.githubUsername;
-  if (!login) throw new Error('Missing "githubUsername" in profile/config.json.');
-
-  console.log(`[fetch] Querying public GitHub GraphQL data for "${login}"...`);
-  const firstPage = await graphqlRequest(token, USER_OVERVIEW_QUERY, { login, after: null });
-  const user = firstPage.user;
-  if (!user) throw new Error(`GitHub user "${login}" was not found.`);
-
-  const repoNodes = [...user.repositories.nodes];
-  let pageInfo = user.repositories.pageInfo;
+  const repoNodes = [...subject.repositories.nodes];
+  let pageInfo = subject.repositories.pageInfo;
   while (pageInfo.hasNextPage && pageInfo.endCursor) {
-    const nextData = await graphqlRequest(token, REPOS_PAGE_QUERY, {
-      login,
-      after: pageInfo.endCursor
-    });
-    repoNodes.push(...nextData.user.repositories.nodes);
-    pageInfo = nextData.user.repositories.pageInfo;
+    const nextData = await graphqlRequest(
+      token,
+      useViewer ? VIEWER_REPOS_PAGE_QUERY : USER_REPOS_PAGE_QUERY,
+      useViewer ? { after: pageInfo.endCursor } : { login, after: pageInfo.endCursor }
+    );
+    repoNodes.push(...nextData.subject.repositories.nodes);
+    pageInfo = nextData.subject.repositories.pageInfo;
   }
 
   let totalStars = 0;
+  let privateRepoCount = 0;
   const languageMap = new Map();
+
   for (const repo of repoNodes) {
+    if (repo.isPrivate) privateRepoCount += 1;
     totalStars += repo.stargazerCount ?? 0;
     if (repo.isFork) continue;
+
     for (const edge of repo.languages?.edges ?? []) {
       if (!edge?.node?.name || !edge.size) continue;
       const entry = languageMap.get(edge.node.name) ?? {
@@ -219,24 +307,37 @@ async function main() {
   }
 
   const languages = [...languageMap.values()].sort((a, b) => b.size - a.size);
-  const totalCommits = await fetchAllYearCommits(token, login, user.createdAt);
-  const calendar = user.contributionsCollection.contributionCalendar;
+  const yearTotals = await fetchAllYearTotals(token, login, subject.createdAt, useViewer);
+  const directPrimary = await fetchDirectIssueAndPrCounts(token, login);
+  const directPublic =
+    fallbackToken && fallbackToken !== token
+      ? await fetchDirectIssueAndPrCounts(fallbackToken, login)
+      : { pullRequests: 0, issues: 0 };
 
-  const output = {
-    username: user.login,
+  const calendar = subject.contributionsCollection.contributionCalendar;
+  const rollingCommits =
+    (subject.contributionsCollection.totalCommitContributions ?? 0) +
+    (subject.contributionsCollection.restrictedContributionsCount ?? 0);
+
+  await appendSummary(
+    `[fetch] Mode=${useViewer ? 'PROFILE_TOKEN (viewer + private repos)' : 'GITHUB_TOKEN (public)'} | repos=${repoNodes.length} (private=${privateRepoCount}) | calendarTotal=${calendar.totalContributions}`
+  );
+
+  return {
+    username: subject.login,
     fetchedAt: new Date().toISOString(),
     isSample: false,
     stats: {
-      commits: Math.max(
-        totalCommits,
-        (user.contributionsCollection.totalCommitContributions ?? 0) +
-          (user.contributionsCollection.restrictedContributionsCount ?? 0)
+      commits: Math.max(yearTotals.commits, rollingCommits),
+      pullRequests: Math.max(
+        yearTotals.pullRequests,
+        directPrimary.pullRequests,
+        directPublic.pullRequests
       ),
-      pullRequests: user.pullRequests.totalCount,
-      issues: user.issues.totalCount,
+      issues: Math.max(yearTotals.issues, directPrimary.issues, directPublic.issues),
       stars: totalStars,
-      repos: user.repositories.totalCount,
-      followers: user.followers.totalCount
+      repos: subject.repositories.totalCount,
+      followers: subject.followers.totalCount
     },
     languages,
     calendar: {
@@ -245,6 +346,41 @@ async function main() {
     },
     streaks: computeStreaks(calendar.weeks)
   };
+}
+
+async function main() {
+  const profileToken = process.env.PROFILE_TOKEN?.trim();
+  const githubToken = process.env.GITHUB_TOKEN?.trim();
+
+  if (!profileToken && !githubToken) {
+    console.log(
+      '[fetch] Neither PROFILE_TOKEN nor GITHUB_TOKEN is set. Skipping GitHub API fetch without error (render.mjs will fall back to sample data).'
+    );
+    process.exit(0);
+  }
+
+  const config = JSON.parse(await fs.readFile(CONFIG_PATH, 'utf8'));
+  const login = config.githubUsername;
+  if (!login) throw new Error('Missing "githubUsername" in profile/config.json.');
+
+  let output = null;
+
+  if (profileToken) {
+    try {
+      await appendSummary(`[fetch] Querying authenticated viewer data for "${login}" via PROFILE_TOKEN...`);
+      output = await collectProfileData(profileToken, login, true, githubToken);
+    } catch (err) {
+      await appendSummary(
+        `[fetch] WARNING: PROFILE_TOKEN query failed (${err.message}). Falling back to GITHUB_TOKEN public query.`
+      );
+    }
+  }
+
+  if (!output) {
+    const fallback = githubToken || profileToken;
+    await appendSummary(`[fetch] Querying public GitHub GraphQL data for "${login}"...`);
+    output = await collectProfileData(fallback, login, false, null);
+  }
 
   await fs.mkdir(OUTPUT_DIR, { recursive: true });
   await fs.writeFile(OUTPUT_PATH, `${JSON.stringify(output, null, 2)}\n`, 'utf8');
