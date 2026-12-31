@@ -436,7 +436,8 @@
       <rect class="sq-pop d28" x="796" y="92" width="11" height="11" rx="2.2" fill="#E3EFEF"/>
       <rect class="sq-pop d28" x="796" y="106" width="11" height="11" rx="2.2" fill="#E3EFEF"/>
       <rect class="sq-pop d28" x="796" y="120" width="11" height="11" rx="2.2" fill="#E3EFEF"/>
-      <rect class="sq-pop d28" x="796" y="134" width="11" height="11" rx="2.2" fill="#E3EFEF"/></g>
+      <rect class="sq-pop d28" x="796" y="134" width="11" height="11" rx="2.2" fill="#E3EFEF"/>
+      <rect class="sq-pop d28" x="796" y="148" width="11" height="11" rx="2.2" fill="#E3EFEF"/></g>
     <g id="calendar-longest-streak"><rect class="streak-day sd0" x="781.5" y="105.5" width="12" height="12" rx="2.4" fill="#08696B" stroke="#F4FAFA" stroke-width="0.8"/>
       <rect class="streak-day sd6" x="781.5" y="119.5" width="12" height="12" rx="2.4" fill="#08696B" stroke="#F4FAFA" stroke-width="0.8"/>
       <rect class="streak-day sd13" x="781.5" y="133.5" width="12" height="12" rx="2.4" fill="#08696B" stroke="#F4FAFA" stroke-width="0.8"/>
@@ -456,7 +457,7 @@
           <rect x="856" y="78" width="8" height="8" rx="1.8" fill="#0FA3A6"/>
           <text x="870" y="86" font-family="'JBMono', monospace" font-size="11" font-weight="700" fill="#526666">TOTAL CONTRIBUTIONS</text>
           <text x="856" y="109" font-family="'JBMono', monospace" font-size="16" font-weight="700" fill="#0D1A1A">168</text>
-          <text x="1234" y="109" text-anchor="end" font-family="'JBMono', monospace" font-size="11.5" font-weight="400" fill="#526666">Dec 28, 2025 - Dec 30, 2026</text>
+          <text x="1234" y="109" text-anchor="end" font-family="'JBMono', monospace" font-size="11.5" font-weight="400" fill="#526666">Dec 28, 2025 - Dec 31, 2026</text>
         </g>
 
         <g class="fade-in d22">
